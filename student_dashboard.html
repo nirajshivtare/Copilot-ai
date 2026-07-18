@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Student Dashboard</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; padding: 30px; background-color: #e9ecef; }
+        .container { background: white; padding: 30px; border-radius: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); max-width: 800px; margin: 0 auto;}
+        .logout { color: white; background: #dc3545; padding: 8px 15px; text-decoration: none; border-radius: 4px; float: right; }
+        .logout:hover { background: #c82333; }
+        h1 { color: #333; }
+        .stats { font-size: 20px; color: #555; }
+        button { padding: 10px 20px; background: #007bff; color: white; border: none; border-radius: 5px; cursor: pointer; font-size: 16px; margin-top: 10px;}
+        button:hover { background: #0056b3; }
+        video { width: 100%; border-radius: 8px; margin-bottom: 10px; background: #000; }
+        canvas { display: none; }
+        table { width: 100%; border-collapse: collapse; margin-top: 20px;}
+        th, td { padding: 12px; border: 1px solid #ddd; text-align: left; }
+        th { background-color: #f8f9fa; }
+        #status { font-weight: bold; color: #28a745; margin-top: 10px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <a href="/logout" class="logout">Logout</a>
+        <h1>Welcome, Student {{ username }}!</h1>
+        <p>This is your personal dashboard.</p>
+        
+        <hr style="margin: 30px 0; border-top: 1px solid #ccc;">
+
+        <h3>1. Face Registration</h3>
+        {% if face_registered %}
+            <p style="color: green; font-weight: bold;">✅ Your face is already registered in the system!</p>
+            <button onclick="document.getElementById('camera-section').style.display='block'">Re-register Face</button>
+        {% else %}
+            <p style="color: red; font-weight: bold;">❌ Your face is not registered yet. Please register your face so attendance can be marked automatically.</p>
+            <button onclick="document.getElementById('camera-section').style.display='block'">Register Face Now</button>
+        {% endif %}
+
+        <div id="camera-section" style="display: none; margin-top: 20px;">
+            <video id="video" autoplay playsinline></video>
+            <button id="captureBtn">Take Photo & Save</button>
+            <canvas id="canvas"></canvas>
+            <p id="status"></p>
+        </div>
+        
+        <hr style="margin: 30px 0; border-top: 1px solid #ccc;">
+        
+        <h3>2. Your Attendance Summary</h3>
+        <p class="stats">Total Classes Attended: <b style="color: #28a745;">{{ total_classes }}</b></p>
+        
+        <table>
+            <tr>
+                <th>Date</th>
+                <th>Status</th>
+            </tr>
+            {% for log in logs %}
+            <tr>
+                <td>{{ log.date }}</td>
+                <td style="color: green; font-weight: bold;">{{ log.status }}</td>
+            </tr>
+            {% else %}
+            <tr>
+                <td colspan="2">No attendance recorded yet.</td>
+            </tr>
+            {% endfor %}
+        </table>
+    </div>
+
+    <script>
+        const video = document.getElementById('video');
+        const canvas = document.getElementById('canvas');
+        const captureBtn = document.getElementById('captureBtn');
+        const statusText = document.getElementById('status');
+
+        // Access webcam
+        navigator.mediaDevices.getUserMedia({ video: true })
+            .then(stream => { video.srcObject = stream; })
+            .catch(err => { console.error("Error accessing camera:", err); });
+
+        captureBtn.addEventListener('click', () => {
+            statusText.innerText = "Saving face data...";
+            
+            // Draw video frame to canvas
+            const context = canvas.getContext('2d');
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            context.drawImage(video, 0, 0, canvas.width, canvas.height);
+            
+            // Get base64 image
+            const imageData = canvas.toDataURL('image/jpeg');
+            
+            // Send to server
+            fetch('/register_face', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ image: imageData })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if(data.success) {
+                    statusText.innerText = data.message;
+                    setTimeout(() => location.reload(), 1500);
+                } else {
+                    statusText.innerText = "Error: " + data.error;
+                }
+            })
+            .catch(err => {
+                statusText.innerText = "An error occurred.";
+                console.error(err);
+            });
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Teacher Dashboard</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; padding: 30px; background-color: #e9ecef; }
+        .container { background: white; padding: 30px; border-radius: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); max-width: 800px; margin: 0 auto;}
+        .logout { color: white; background: #dc3545; padding: 8px 15px; text-decoration: none; border-radius: 4px; float: right; }
+        .logout:hover { background: #c82333; }
+        button { padding: 12px 25px; background: #28a745; color: white; border: none; border-radius: 5px; cursor: pointer; font-size: 16px; margin-top: 10px;}
+        button:hover { background: #218838; }
+        h1 { color: #333; }
+        video { width: 100%; border-radius: 8px; margin-bottom: 10px; background: #000; }
+        canvas { display: none; }
+        table { width: 100%; border-collapse: collapse; margin-top: 20px;}
+        th, td { padding: 12px; border: 1px solid #ddd; text-align: left; }
+        th { background-color: #f8f9fa; }
+        #status { font-weight: bold; color: #007bff; margin-top: 10px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <a href="/logout" class="logout">Logout</a>
+        <h1>Welcome, Teacher {{ username }}!</h1>
+        <p>This is the teacher dashboard. Use the camera below to capture a classroom photo and mark attendance.</p>
+        
+        <hr style="margin: 30px 0; border-top: 1px solid #ccc;">
+        
+        <h3>📸 Take Attendance</h3>
+        <video id="video" autoplay playsinline></video>
+        <button id="captureBtn">Capture & Mark Attendance</button>
+        <canvas id="canvas"></canvas>
+        <p id="status"></p>
+
+        <hr style="margin: 30px 0; border-top: 1px solid #ccc;">
+        
+        <h3>Today's Attendance Logs</h3>
+        <table>
+            <tr>
+                <th>Student Name</th>
+                <th>Status</th>
+                <th>Date</th>
+            </tr>
+            {% for log in logs %}
+            <tr>
+                <td>{{ log.username }}</td>
+                <td style="color: green; font-weight: bold;">{{ log.status }}</td>
+                <td>{{ log.date }}</td>
+            </tr>
+            {% else %}
+            <tr>
+                <td colspan="3">No attendance recorded yet today.</td>
+            </tr>
+            {% endfor %}
+        </table>
+    </div>
+
+    <script>
+        const video = document.getElementById('video');
+        const canvas = document.getElementById('canvas');
+        const captureBtn = document.getElementById('captureBtn');
+        const statusText = document.getElementById('status');
+
+        // Access webcam
+        navigator.mediaDevices.getUserMedia({ video: true })
+            .then(stream => { video.srcObject = stream; })
+            .catch(err => { console.error("Error accessing camera:", err); alert("Camera access denied or unavailable."); });
+
+        captureBtn.addEventListener('click', () => {
+            statusText.innerText = "Processing image using AI... Please wait (This might take a minute the first time).";
+            
+            // Draw video frame to canvas
+            const context = canvas.getContext('2d');
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            context.drawImage(video, 0, 0, canvas.width, canvas.height);
+            
+            // Get base64 image
+            const imageData = canvas.toDataURL('image/jpeg');
+            
+            // Send to server
+            fetch('/mark_attendance', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ image: imageData })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if(data.success) {
+                    statusText.innerText = data.message;
+                    setTimeout(() => location.reload(), 3000); // Reload to show updated table
+                } else {
+                    statusText.innerText = "Error: " + data.error;
+                }
+            })
+            .catch(err => {
+                statusText.innerText = "An error occurred.";
+                console.error(err);
+            });
+        });
+    </script>
+</body>
+</html>
